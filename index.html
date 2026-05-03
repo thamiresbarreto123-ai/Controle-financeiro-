@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BioFinance Elite v9.3.5</title>
+    <style>
+        :root {
+            --receita: #2ecc71; --despesa: #e74c3c; --caminhao: #3498db;
+            --pessoal: #9b59b6; --bg: #f4f7f6; --card: #ffffff; --reserva: #e67e22;
+        }
+
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; padding-bottom: 110px; }
+        header { background: #fff; padding: 10px; text-align: center; border-bottom: 2px solid #ddd; position: sticky; top: 0; z-index: 100; }
+        
+        .filtro-mes { background: #fff; padding: 10px; display: flex; gap: 10px; justify-content: center; border-bottom: 1px solid #eee; }
+        .filtro-mes select, .filtro-mes input { padding: 10px; border-radius: 8px; border: 1px solid #ddd; font-size: 16px; background: #fff; color: #333; }
+
+        .resumo-topo { background: #2d3436; color: white; padding: 12px; margin: 10px; border-radius: 12px; display: block; font-size: 13px; text-align: center; }
+        .resumo-topo .linha { display: flex; justify-content: space-around; margin-bottom: 8px; }
+        .resumo-topo b { display: block; font-size: 16px; color: var(--receita); }
+        .detalhe-gastos { font-size: 11px; color: #bdc3c7; border-top: 1px solid #444; padding-top: 8px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; }
+
+        .container { padding: 0 12px 12px 12px; }
+
+        .nav-bottom {
+            position: fixed; bottom: 0; width: 100%; background: #fff;
+            display: flex; justify-content: space-around; padding: 10px 0;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.1); z-index: 200;
+        }
+        .nav-item { border: none; background: none; font-size: 11px; color: #636e72; cursor: pointer; flex: 1; }
+        .nav-item.active { color: var(--caminhao); font-weight: bold; }
+        .nav-item i { display: block; font-size: 20px; margin-bottom: 3px; }
+
+        .card {
+            background: var(--card); border-radius: 15px; padding: 15px;
+            margin-bottom: 12px; box-shadow: 0 4px 8px rgba(0,0,0,0.05);
+            border-left: 6px solid #ccc; position: relative;
+        }
+        
+        .info-viagem { font-size: 12px; color: #666; margin-top: 8px; background: #f9f9f9; padding: 8px; border-radius: 8px; }
+
+        .btn-check { position: absolute; top: 15px; right: 15px; width: 35px; height: 35px; border-radius: 50%; border: 2px solid #ddd; background: #fff; color: #ddd; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .btn-check.pago { background: var(--receita); color: #fff; border-color: var(--receita); }
+
+        .btn-quitar { background: var(--caminhao); color: white; border: none; padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: bold; cursor: pointer; margin-left: 10px; }
+
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1000; overflow-y: auto; }
+        .modal-content { background: #fff; margin: 2% auto; padding: 20px; width: 92%; border-radius: 20px; box-sizing: border-box; }
+        input, select { width: 100%; padding: 12px; margin: 5px 0 12px 0; border: 1px solid #ddd; border-radius: 10px; font-size: 16px; box-sizing: border-box; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        
+        .fab { position: fixed; bottom: 85px; right: 20px; width: 55px; height: 55px; background: #2d3436; color: white; border-radius: 50%; border: none; font-size: 25px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); z-index: 150; }
+        .btn-save { width: 100%; padding: 16px; border: none; border-radius: 10px; color: white; font-weight: bold; background: var(--receita); font-size: 18px; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h3 id="titulo-pagina" style="margin:5px">🏠 Tudo</h3>
+    <div class="filtro-mes">
+        <select id="global-mes" onchange="renderizar()">
+            <option value="01">Jan</option><option value="02">Fev</option><option value="03">Mar</option><option value="04">Abr</option>
+            <option value="05">Mai</option><option value="06">Jun</option><option value="07">Jul</option><option value="08">Ago</option>
+            <option value="09">Set</option><option value="10">Out</option><option value="11">Nov</option><option value="12">Dez</option>
+        </select>
+        <input type="number" id="global-ano" style="width:100px; margin:0" onchange="renderizar()">
+    </div>
+</header>
+
+<div id="resumo-mes-topo" class="resumo-topo"></div>
+
+<div class="container" id="conteudo-principal"></div>
+
+<button class="fab" onclick="abrirModal()">+</button>
+
+<nav class="nav-bottom">
+    <button class="nav-item active" onclick="mudarAba('tudo', this)"><i>🏠</i>Tudo</button>
+    <button class="nav-item" onclick="mudarAba('pessoal', this)"><i>👤</i>Pessoal</button>
+    <button class="nav-item" onclick="mudarAba('viagem', this)"><i>🚚</i>Caminhão</button>
+    <button class="nav-item" onclick="mudarAba('relatorio', this)"><i>📊</i>Resumo</button>
+</nav>
+
+<div id="modal" class="modal">
+    <div class="modal-content">
+        <h2 id="modal-titulo">Novo Registro</h2>
+        <input type="hidden" id="edit-id">
+        <select id="tipo" onchange="alternarCampos()">
+            <option value="viagem">🚚 Viagem (Caminhão)</option>
+            <option value="pessoal">👤 Pessoal (Celular)</option>
+        </select>
+        <div id="campos-viagem">
+            <div class="grid">
+                <div><label>Data</label><input type="date" id="data_v"></div>
+                <div><label>Frete R$</label><input type="number" id="frete_total"></div>
+            </div>
+            <div class="grid">
+                <div><label>Adiant. R$</label><input type="number" id="adianto"></div>
+                <div><label>Remetente</label><input type="text" id="remet"></div>
+            </div>
+            <label>Destinatário</label><input type="text" id="destin">
+            <div style="background:#f1f2f6; padding:12px; border-radius:10px;">
+                <label style="font-weight:bold; font-size:12px">Gastos</label>
+                <div class="grid" style="margin-top:10px">
+                    <input type="number" id="g_diesel" placeholder="Diesel"><input type="number" id="g_pedagio" placeholder="Pedágio">
+                </div>
+                <div class="grid">
+                    <input type="number" id="g_comida" placeholder="Comida"><input type="number" id="g_hotel" placeholder="Hotel">
+                </div>
+                <input type="number" id="g_manut" placeholder="Manutenção">
+            </div>
+        </div>
+        <div id="campos-pessoal" style="display:none">
+            <label>Descrição</label><input type="text" id="desc_p">
+            <label>Valor R$</label><input type="number" id="valor_p">
+            <label>Vencimento</label><input type="date" id="data_p">
+        </div>
+        <button class="btn-save" onclick="salvar()">GRAVAR</button>
+        <button onclick="fecharModal()" style="width:100%; border:none; background:none; margin-top:15px; color:gray">Voltar</button>
+    </div>
+</div>
+
+<script>
+    let registros = JSON.parse(localStorage.getItem('bio_v9_final')) || [];
+    let abaAtual = 'tudo';
+
+    function inicializarCalendario() {
+        const hoje = new Date();
+        const inputMes = document.getElementById('global-mes');
+        const inputAno = document.getElementById('global-ano');
+        if(!inputMes.value || inputMes.value === "") inputMes.value = String(hoje.getMonth() + 1).padStart(2, '0');
+        if(!inputAno.value || inputAno.value === "") inputAno.value = hoje.getFullYear();
+    }
+
+    window.onload = () => { inicializarCalendario(); renderizar(); };
+
+    function renderizar() {
+        const lista = document.getElementById('conteudo-principal');
+        const resTopo = document.getElementById('resumo-mes-topo');
+        const mesF = document.getElementById('global-mes').value;
+        const anoF = document.getElementById('global-ano').value;
+        lista.innerHTML = '';
+
+        // Variáveis Caminhão
+        let lucroCaminhao = 0, saldoCaminhao = 0;
+        let gD=0, gP=0, gC=0, gH=0, gM=0;
+        
+        // Variáveis Pessoal
+        let valPagas = 0, valPend = 0;
+
+        let filtrados = registros.filter(r => {
+            const dataRef = r.data || r.vencimento;
+            return dataRef && dataRef.startsWith(`${anoF}-${mesF}`) && (abaAtual === 'tudo' || r.tipo === abaAtual);
+        });
+
+        filtrados.sort((a, b) => new Date(b.data || b.vencimento) - new Date(a.data || a.vencimento));
+
+        filtrados.forEach(item => {
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.style.borderLeftColor = item.tipo === 'viagem' ? 'var(--caminhao)' : 'var(--pessoal)';
+            const isFin = (item.status === 'concluido' || item.status === 'pago');
+
+            if (item.tipo === 'viagem') {
+                const desp = (item.diesel||0) + (item.pedagio||0) + (item.comida||0) + (item.hotel||0) + (item.manut||0);
+                const saldo = item.frete - item.adianto;
+                const lucB = item.frete - desp;
+                const reserva = lucB > 0 ? lucB * 0.10 : 0;
+                const lucL = lucB - reserva;
+                
+                lucroCaminhao += lucL; saldoCaminhao += saldo;
+                gD += (item.diesel||0); gP += (item.pedagio||0); gC += (item.comida||0); gH += (item.hotel||0); gM += (item.manut||0);
+
+                card.innerHTML = `
+                    <button class="btn-check ${isFin?'pago':''}" onclick="alternarStatusRapido(${item.id})">✔</button>
+                    <small>${item.data.split('-').reverse().join('/')}</small>
+                    <h3 style="margin:5px 0">${item.remet} ➔ ${item.destin}</h3>
+                    <div class="info-viagem">
+                        Gasto: R$ ${desp.toFixed(2)} | Reserva (10%): R$ ${reserva.toFixed(2)}<br>
+                        Lucro Líquido: <b style="color:var(--receita)">R$ ${lucL.toFixed(2)}</b>
+                    </div>
+                    <div style="margin-top:10px; font-size:14px">
+                        Saldo: ${saldo > 0 ? `<b style="color:red">R$ ${saldo.toFixed(2)}</b> <button class="btn-quitar" onclick="quitarFrete(${item.id})">QUITAR</button>` : `<b style="color:var(--receita)">Quitado ✅</b>`}
+                    </div>
+                    <small onclick="abrirModal(${item.id})" style="color:blue; text-decoration:underline; cursor:pointer">Editar</small>
+                `;
+            } else {
+                if(item.status === 'pago') valPagas += item.valor; else valPend += item.valor;
+                
+                card.innerHTML = `
+                    <button class="btn-check ${isFin?'pago':''}" onclick="alternarStatusRapido(${item.id})">✔</button>
+                    <small>Venc: ${item.vencimento.split('-').reverse().join('/')}</small>
+                    <h3 style="margin:5px 0">${item.desc}</h3>
+                    <div style="font-size:18px; font-weight:bold">R$ ${item.valor.toFixed(2)}</div>
+                    <small onclick="abrirModal(${item.id})" style="color:blue; text-decoration:underline; cursor:pointer">Editar</small>
+                `;
+            }
+            lista.appendChild(card);
+        });
+
+        // LÓGICA DO RESUMO DO TOPO
+        if (abaAtual === 'pessoal') {
+            resTopo.innerHTML = `
+                <div class="linha">
+                    <div>Contas Pagas<br><b style="color:var(--receita)">R$ ${valPagas.toFixed(2)}</b></div>
+                    <div>A Pagar (Falta)<br><b style="color:var(--despesa)">R$ ${valPend.toFixed(2)}</b></div>
+                </div>
+            `;
+        } else {
+            resTopo.innerHTML = `
+                <div class="linha">
+                    <div>Lucro Líquido<br><b>R$ ${lucroCaminhao.toFixed(2)}</b></div>
+                    <div>A Receber (Fretes)<br><b style="color:var(--despesa)">R$ ${saldoCaminhao.toFixed(2)}</b></div>
+                </div>
+                <div class="detalhe-gastos">
+                    <span>⛽ Diesel: ${gD.toFixed(2)}</span>
+                    <span>🛣️ Pedágio: ${gP.toFixed(2)}</span>
+                    <span>🍽️ Comida: ${gC.toFixed(2)}</span>
+                    <span>🏨 Hotel: ${gH.toFixed(2)}</span>
+                    <span>🔧 Manut: ${gM.toFixed(2)}</span>
+                </div>
+            `;
+        }
+
+        if(abaAtual === 'relatorio') { resTopo.style.display = 'none'; exibirRelatorio(lista, mesF, anoF); } 
+        else { resTopo.style.display = 'block'; }
+    }
+
+    function exibirRelatorio(container, mes, ano) {
+        let tF=0, tD=0, tP=0, tC=0, tH=0, tM=0, tR=0;
+        let contPagas=0, contPend=0, valPagas=0, valPend=0;
+
+        registros.filter(r => (r.data || r.vencimento || "").startsWith(`${ano}-${mes}`)).forEach(r => {
+            if(r.tipo === 'viagem'){
+                const desp = (r.diesel||0) + (r.pedagio||0) + (r.comida||0) + (r.hotel||0) + (r.manut||0);
+                tF += r.frete; tD += (r.diesel||0); tP += (r.pedagio||0); tC += (r.comida||0); tH += (r.hotel||0); tM += (r.manut||0);
+                const lb = r.frete - desp; if(lb > 0) tR += (lb * 0.10);
+            } else {
+                if(r.status === 'pago') { contPagas++; valPagas += r.valor; }
+                else { contPend++; valPend += r.valor; }
+            }
+        });
+
+        const totalDesp = tD + tP + tC + tH + tM;
+        container.innerHTML = `
+            <div class="card" style="border-left-color: var(--caminhao)">
+                <h3 style="margin-top:0">🚚 Caminhão</h3>
+                <p>Frete Total: R$ ${tF.toFixed(2)}</p>
+                <p>Total Gastos: - R$ ${totalDesp.toFixed(2)}</p>
+                <p>Reserva: - R$ ${tR.toFixed(2)}</p>
+                <hr><b>Líquido: R$ ${(tF - totalDesp - tR).toFixed(2)}</b>
+            </div>
+            <div class="card" style="border-left-color: var(--pessoal)">
+                <h3 style="margin-top:0">👤 Pessoal</h3>
+                <p>Contas Pagas (${contPagas}): R$ ${valPagas.toFixed(2)}</p>
+                <p>Contas Pendentes (${contPend}): <b style="color:red">R$ ${valPend.toFixed(2)}</b></p>
+                <hr><b>Total do Mês: R$ ${(valPagas + valPend).toFixed(2)}</b>
+            </div>
+        `;
+    }
+
+    // Funções de apoio
+    function salvar() {
+        const id = document.getElementById('edit-id').value;
+        const tipo = document.getElementById('tipo').value;
+        let dados = { id: id ? parseInt(id) : Date.now(), tipo: tipo };
+        const val = (id) => parseFloat(document.getElementById(id).value) || 0;
+        if (tipo === 'viagem') {
+            dados.data = document.getElementById('data_v').value;
+            dados.frete = val('frete_total'); dados.adianto = val('adianto');
+            dados.remet = document.getElementById('remet').value; dados.destin = document.getElementById('destin').value;
+            dados.diesel = val('g_diesel'); dados.pedagio = val('g_pedagio'); dados.comida = val('g_comida');
+            dados.hotel = val('g_hotel'); dados.manut = val('g_manut');
+            dados.status = 'aberto';
+        } else {
+            dados.desc = document.getElementById('desc_p').value; dados.valor = val('valor_p');
+            dados.vencimento = document.getElementById('data_p').value;
+            dados.status = 'pendente';
+        }
+        if (id) { const idx = registros.findIndex(r => r.id === parseInt(id)); registros[idx] = dados; }
+        else { registros.push(dados); }
+        localStorage.setItem('bio_v9_final', JSON.stringify(registros));
+        fecharModal(); renderizar();
+    }
+
+    function quitarFrete(id) { const idx = registros.findIndex(r => r.id === id); registros[idx].adianto = registros[idx].frete; localStorage.setItem('bio_v9_final', JSON.stringify(registros)); renderizar(); }
+    function alternarStatusRapido(id) { const idx = registros.findIndex(r => r.id === id); if (registros[idx].tipo === 'viagem') { registros[idx].status = registros[idx].status === 'concluido' ? 'aberto' : 'concluido'; } else { registros[idx].status = registros[idx].status === 'pago' ? 'pendente' : 'pago'; } localStorage.setItem('bio_v9_final', JSON.stringify(registros)); renderizar(); }
+    function abrirModal(id = null) {
+        limparForm(); document.getElementById('modal').style.display = 'block';
+        if (id) {
+            const item = registros.find(r => r.id === id);
+            document.getElementById('edit-id').value = item.id;
+            document.getElementById('tipo').value = item.tipo;
+            alternarCampos();
+            if(item.tipo === 'viagem'){
+                document.getElementById('data_v').value = item.data; document.getElementById('frete_total').value = item.frete;
+                document.getElementById('adianto').value = item.adianto; document.getElementById('remet').value = item.remet;
+                document.getElementById('destin').value = item.destin; document.getElementById('g_diesel').value = item.diesel;
+                document.getElementById('g_pedagio').value = item.pedagio; document.getElementById('g_comida').value = item.comida;
+                document.getElementById('g_hotel').value = item.hotel; document.getElementById('g_manut').value = item.manut;
+            } else {
+                document.getElementById('desc_p').value = item.desc; document.getElementById('valor_p').value = item.valor;
+                document.getElementById('data_p').value = item.vencimento;
+            }
+        }
+    }
+    function mudarAba(aba, el) { abaAtual = aba; document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active')); el.classList.add('active'); document.getElementById('titulo-pagina').innerText = aba.charAt(0).toUpperCase() + aba.slice(1); renderizar(); }
+    function limparForm() { document.getElementById('edit-id').value = ''; document.querySelectorAll('.modal-content input').forEach(i => { if(i.id !== 'global-ano' && i.id !== 'global-mes') i.value = ''; }); alternarCampos(); }
+    function alternarCampos() { const t = document.getElementById('tipo').value; document.getElementById('campos-viagem').style.display = t === 'viagem' ? 'block' : 'none'; document.getElementById('campos-pessoal').style.display = t === 'pessoal' ? 'block' : 'none'; }
+    function fecharModal() { document.getElementById('modal').style.display = 'none'; }
+</script>
+</body>
+</html>
